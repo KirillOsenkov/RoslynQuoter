@@ -880,6 +880,123 @@ Console.WriteLine(nameof(@class));");
         Test("using Foo = (int foo, int bar);");
     }
 
+    [Fact]
+    public void TestFieldKeyword()
+    {
+        Test("class C { int P { get => field; set => field = value; } }");
+    }
+
+    [Fact]
+    public void TestNullConditionalAssignment()
+    {
+        Test("a?.b = c;", NodeKind.Statement);
+    }
+
+    [Fact]
+    public void TestCompoundAssignmentOperator()
+    {
+        Test("class C { public void operator +=(int x) { } public void operator checked ++() { } }");
+    }
+
+    [Fact]
+    public void TestExtensionBlock()
+    {
+        Test(@"static class E
+{
+    extension(string s)
+    {
+        public bool IsEmpty => s.Length == 0;
+    }
+
+    extension<T>(T t) where T : class
+    {
+        public void M() { }
+    }
+
+    extension(int)
+    {
+        public static int Zero => 0;
+    }
+}");
+    }
+
+    [Fact]
+    public void TestExtensionBlockWithoutParameterName()
+    {
+        Test("extension(int) { }",
+            @"ExtensionBlockDeclaration()
+.WithParameterList(
+    ParameterList(
+        SingletonSeparatedList<ParameterSyntax>(
+            Parameter(
+                default(SyntaxList<AttributeListSyntax>),
+                default(SyntaxTokenList),
+                PredefinedType(
+                    Token(SyntaxKind.IntKeyword)),
+                default(SyntaxToken),
+                null))))
+.WithOpenBraceToken(
+    Token(SyntaxKind.OpenBraceToken))
+.WithCloseBraceToken(
+    Token(SyntaxKind.CloseBraceToken))
+.NormalizeWhitespace()",
+            shortenCodeWithUsingStatic: true,
+            nodeKind: NodeKind.MemberDeclaration);
+    }
+
+    [Fact]
+    public void TestExtensionMemberCref()
+    {
+        Test(@"/// <see cref=""E.extension(string).IsEmpty""/>
+/// <see cref=""E.extension{T}(T).M()""/>
+class C { }");
+    }
+
+    [Fact]
+    public void TestIgnoredDirective()
+    {
+        Test(@"#:package Newtonsoft.Json@13.0.3
+System.Console.WriteLine();");
+    }
+
+    [Fact]
+    public void TestShebangDirective()
+    {
+        Test(@"#!/usr/bin/env dotnet
+System.Console.WriteLine();");
+    }
+
+    [Fact]
+    public void TestUnion()
+    {
+        Test("union Pet(Cat, Dog);");
+        Test("public union Result<T>(T, Exception) where T : class { public bool IsOk => true; }");
+    }
+
+    [Fact]
+    public void TestClosedClass()
+    {
+        Test("closed class C { }");
+    }
+
+    [Fact]
+    public void TestUnsafeExpression()
+    {
+        Test("var x = unsafe(M());", NodeKind.Statement);
+    }
+
+    [Fact]
+    public void TestWithElement()
+    {
+        Test("List<int> list = [with(capacity: 10), 1, 2];", NodeKind.Statement);
+    }
+
+    [Fact]
+    public void TestLabeledBreakAndContinue()
+    {
+        Test("class C { void M() { outer: while (true) { while (true) { break outer; continue outer; } } } }");
+    }
+
     private void Test(
         string sourceText,
         string expected,

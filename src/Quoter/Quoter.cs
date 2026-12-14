@@ -1081,6 +1081,13 @@ namespace RoslynQuoter
             {
                 candidates = candidates.Where(m => m.ToString().Contains(" XmlEmptyElement("));
             }
+            else if (node is ParameterSyntax parameterSyntax && parameterSyntax.Identifier.IsKind(SyntaxKind.None))
+            {
+                // A parameter of an extension block or of a union declaration can have no name.
+                // Parameter(SyntaxToken identifier) throws for an empty identifier,
+                // so pick the overload that accepts the type as well.
+                candidates = candidates.Where(m => m.GetParameters().Any(p => p.Name == "type"));
+            }
 
             int minParameterCount = candidates.Min(m => m.GetParameters().Length);
 
@@ -1110,7 +1117,8 @@ namespace RoslynQuoter
                  node is IdentifierNameSyntax))
             {
                 Type desiredParameterType = typeof(string);
-                factory = candidates.FirstOrDefault(m => m.GetParameters()[0].ParameterType == desiredParameterType);
+                // ExtensionBlockDeclaration() has an overload with no parameters
+                factory = candidates.FirstOrDefault(m => m.GetParameters().FirstOrDefault()?.ParameterType == desiredParameterType);
                 if (factory != null)
                 {
                     return factory;
@@ -1588,8 +1596,24 @@ If the first parameter is of type SyntaxKind, please add an exception for this n
                     }
                 }
             }
+            else if (argument is MethodCall { Name: "default" })
+            {
+                // default(T) is passed for a parameter of a value type that has no value,
+                // see AddFactoryMethodArguments()
+                if (parameterType.IsValueType)
+                {
+                    return (Activator.CreateInstance(parameterType), true);
+                }
+            }
             else if (argument is string str)
             {
+                // null is passed for a parameter of a reference type that has no value,
+                // see AddFactoryMethodArguments()
+                if (str == "null" && !parameterType.IsValueType)
+                {
+                    return (null, true);
+                }
+
                 var token = SyntaxFactory.ParseToken(str);
 
                 // WARNING: the order of these checks matters, because
@@ -1599,11 +1623,6 @@ If the first parameter is of type SyntaxKind, please add an exception for this n
                 // type.
                 if (parameterType == typeof(string))
                 {
-                    if (str == "null")
-                    {
-                        return (null, true);
-                    }
-
                     if (str == "Environment.NewLine")
                     {
                         return (Environment.NewLine, true);
